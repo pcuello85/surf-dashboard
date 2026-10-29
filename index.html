@@ -303,7 +303,7 @@ img,video{max-width:100%;height:auto}
 
   <div class="text-white mb-6">
     <h1 class="text-3xl md:text-4xl font-bold">🏄 Quiver Selector</h1>
-    <p class="text-cyan-100 mt-1">Forecast en vivo 16 días · Quiver completo, 10 tablas activas</p>
+    <p class="text-cyan-100 mt-1">Forecast en vivo 16 días · Quiver completo, 10 tablas activas · <span id="buildStamp" class="font-mono text-[11px] bg-white/20 px-1.5 py-0.5 rounded">build —</span></p>
   </div>
 
   <div class="glass rounded-2xl p-6 mb-6 shadow-2xl">
@@ -436,6 +436,7 @@ img,video{max-width:100%;height:auto}
 
 <script>
 // ============ CONFIG ============
+const BUILD = "2026-10-26 · v5.2"; // sello visible: si no ves este texto en pantalla, estás viendo una versión vieja
 const DEFAULT_WEIGHT_LB = 215;
 let USER_WEIGHT_LB = DEFAULT_WEIGHT_LB;
 try {
@@ -1131,6 +1132,12 @@ async function runHsCalibration(force) {
   paintCalStatus();
 }
 
+function paintLegend() {
+  const legend = document.getElementById("ratingLegend");
+  if (legend) legend.innerHTML = '<span class="text-slate-400 uppercase tracking-wide">Condición:</span>' +
+    RATING_BUCKETS.slice().reverse().map(b => `<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm ${b.bar}"></span><span class="text-slate-600">${b.k}</span></span>`).join('');
+}
+
 function paintCalStatus(txt) {
   const el = document.getElementById("calStatus");
   if (!el) return;
@@ -1235,8 +1242,9 @@ function renderForecastStrip() {
     return;
   }
   if (currentForecast.error) {
-    strip.innerHTML = '<div class="col-span-full text-xs text-rose-600 py-3 text-center">No se pudo cargar el forecast (¿sin internet?). Usa los sliders manualmente.</div>';
-    status.textContent = "";
+    strip.innerHTML = '<div class="col-span-full text-xs text-rose-600 py-3 text-center">⚠️ No se pudo descargar el forecast de Open-Meteo' + (currentForecast.msg ? ' — ' + currentForecast.msg : '') + '. Revisa la conexión y recarga.</div>';
+    status.textContent = "sin datos";
+    paintLegend();
     return;
   }
 
@@ -1316,9 +1324,7 @@ function renderForecastStrip() {
     else if (cal && !f) { cb.textContent = "⏳ calibración Hs pendiente"; cb.className = base + "bg-slate-100 text-slate-500"; }
     else { cb.textContent = "estimador genérico (sin referencia)"; cb.className = base + "bg-slate-100 text-slate-500"; }
   }
-  const legend = document.getElementById("ratingLegend");
-  if (legend) legend.innerHTML = '<span class="text-slate-400 uppercase tracking-wide">Condición:</span>' +
-    RATING_BUCKETS.slice().reverse().map(b => `<span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm ${b.bar}"></span><span class="text-slate-600">${b.k}</span></span>`).join('');
+  paintLegend();
 
   strip.querySelectorAll(".day-card").forEach(el => {
     el.addEventListener("click", () => {
@@ -1353,7 +1359,7 @@ async function loadForecast(autoApplyToday) {
       const st = document.getElementById("forecastStatus");
       if (st) st.textContent = "⚠️ error al pintar: " + (e && e.message ? e.message : e);
     } else {
-      currentForecast = { error: true };
+      currentForecast = { error: true, msg: (e && e.message) ? e.message : String(e) };
       renderForecastStrip();
     }
   }
@@ -1669,6 +1675,8 @@ refreshWeightPending();
 render();
 loadForecast(true);
 paintCalStatus();
+paintLegend();
+(function stamp(){ const b = document.getElementById("buildStamp"); if (b) b.textContent = "build " + BUILD; const f = document.getElementById("dataStamp"); if (f && f.textContent === "—") f.textContent = "build " + BUILD; })();
 runHsCalibration(false);
 (function initSc() {
   const inp = document.getElementById("scKey");
